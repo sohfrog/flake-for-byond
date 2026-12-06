@@ -56,3 +56,19 @@ resized by dragging.
 Not tested: running without a Wine desktop window, the Mesa and nixGL paths, and tgui windows.
 
 Known: the status panel can stay blank after connecting until the window is resized once.
+
+## Without Nix
+
+`dreamseeker.sh` also runs as a file, with the machine's own Wine and graphics drivers. On Debian:
+
+```sh
+sudo dpkg --add-architecture i386 && sudo apt update
+sudo apt install curl unzip cabextract osslsigncode
+bash dreamseeker.sh byond://HOST:PORT
+```
+
+Wine must be 11.14 or newer (11.21 Staging is the one tested), which means WineHQ's packages
+rather than Debian's. WineHQ's Wine is built only for the new WoW64 mode and refuses a 32-bit
+prefix ("WINEARCH is set to 'win32' but this is not supported in wow64 mode"). There, run
+`WINEARCH=win64 bash dreamseeker.sh byond://HOST:PORT`. This has not been tested, and WebView2
+is reported to be unreliable in that mode. The Nix command above brings a true 32-bit Wine.

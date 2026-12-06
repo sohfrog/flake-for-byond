@@ -1,6 +1,11 @@
-# Dream Seeker under Wine. flake.nix sets WINE_BUILD, MESA32 and CA_BUNDLE above this text.
+#!/usr/bin/env bash
+# Dream Seeker under Wine.
 #
 #   dreamseeker [byond://HOST:PORT]
+#
+# flake.nix puts this text in a program with Wine and the tools on PATH, and sets WINE_BUILD,
+# MESA32 and CA_BUNDLE above it. Run as a file (bash dreamseeker.sh) it uses the machine's own
+# wine, curl, unzip, cabextract and osslsigncode, and the machine's graphics drivers.
 #
 # The first run downloads BYOND, Microsoft's Visual C++ runtime and the WebView2 runtime, and
 # makes a 32-bit Wine prefix (about three minutes and 1.5 GB). Everything is kept in
@@ -8,12 +13,24 @@
 #   BYOND_VERSION      the BYOND build (516.1689, the one tested)
 #   BYOND_SHA256       its zip's sha256, when BYOND_VERSION is another build
 #   DREAMSEEKER_DESKTOP=WxH  runs in a Wine desktop window of that size
+#   WINEARCH           win32 unless set. A Wine built only for the new WoW64 mode (WineHQ's
+#                      packages) refuses win32: set WINEARCH=win64 there (not tested).
+set -euo pipefail
+for tool in wine wineserver wineboot curl unzip cabextract osslsigncode; do
+	command -v "$tool" >/dev/null || { echo "dreamseeker: $tool is not installed" >&2; exit 1; }
+done
+WINE_BUILD=${WINE_BUILD:-$(wine --version)}
+CA_BUNDLE=${CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
 BYOND_VERSION=${BYOND_VERSION:-516.1689}
 [ "$BYOND_VERSION" = 516.1689 ] && BYOND_SHA256=71f2c5126acca0740832e72d739282696583095969953bfb840fcc476149ccce
 data=${XDG_DATA_HOME:-$HOME/.local/share}/flake-for-byond
 byond=$data/byond/$BYOND_VERSION/byond
-export WINEPREFIX=$data/prefix WINEARCH=win32 WINEDEBUG=${WINEDEBUG:--all}
+export WINEARCH=${WINEARCH:-win32} WINEDEBUG=${WINEDEBUG:--all}
+export WINEPREFIX=$data/prefix
+[ "$WINEARCH" = win32 ] || WINEPREFIX=$data/prefix-$WINEARCH
+# Where 32-bit libraries live: syswow64 in a 64-bit prefix
 system32=$WINEPREFIX/drive_c/windows/system32
+[ "$WINEARCH" = win32 ] || system32=$WINEPREFIX/drive_c/windows/syswow64
 say() { printf '[dreamseeker] %s\n' "$*" >&2; }
 [ -n "${DISPLAY:-}" ] || { say "no DISPLAY: Dream Seeker needs an X11 or Xwayland display"; exit 1; }
 
@@ -26,7 +43,7 @@ if [ -d /run/opengl-driver-32 ]; then
 	if [ -d /run/opengl-driver-32/share/egl/egl_external_platform.d ]; then
 		export __EGL_EXTERNAL_PLATFORM_CONFIG_DIRS=${__EGL_EXTERNAL_PLATFORM_CONFIG_DIRS:-/run/opengl-driver-32/share/egl/egl_external_platform.d}
 	fi
-elif [ -z "${__EGL_VENDOR_LIBRARY_FILENAMES:-}${__EGL_VENDOR_LIBRARY_DIRS:-}${LIBGL_DRIVERS_PATH:-}" ]; then
+elif [ -n "${MESA32:-}" ] && [ -z "${__EGL_VENDOR_LIBRARY_FILENAMES:-}${__EGL_VENDOR_LIBRARY_DIRS:-}${LIBGL_DRIVERS_PATH:-}" ]; then
 	if [ -e /proc/driver/nvidia/version ]; then
 		say "NVIDIA driver found: for the GPU, run this through nixGL:"
 		say "  nix run --impure github:nix-community/nixGL -- nix run github:sohfrog/flake-for-byond"
@@ -109,7 +126,7 @@ if [ ! -f "$system32/.microsoft-shaders" ]; then
 	touch "$system32/.microsoft-shaders"
 fi
 # 3. The WebView2 runtime: BYOND 516 shows its panels (chat, the status panel, tgui) in it
-if ! ls "$WINEPREFIX/drive_c/Program Files/Microsoft/EdgeWebView/Application"/*/msedgewebview2.exe >/dev/null 2>&1; then
+if ! ls "$WINEPREFIX/drive_c/Program Files"*/Microsoft/EdgeWebView/Application/*/msedgewebview2.exe >/dev/null 2>&1; then
 	microsoft MicrosoftEdgeWebView2RuntimeInstallerX86.exe 'https://go.microsoft.com/fwlink/?linkid=2099617'
 	say "installing the WebView2 runtime (about two minutes)"
 	wine "$installer" /silent /install
