@@ -147,8 +147,12 @@ if [ ! -f "$WINEPREFIX/.webview2-$webview" ]; then
 	wine "$installer" /silent /install
 	# Wine has no DirectComposition: with it WebView2's GPU process crashes over and over.
 	# WebView2 under Wine reads its flags from this key only, not from the environment.
-	wine reg add 'HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' \
-		/v '*' /t REG_SZ /d '--disable-direct-composition' /f >/dev/null
+	# (in a 64-bit prefix, in both the 64-bit and the 32-bit view of the registry: the
+	# runtime is 64-bit and Dream Seeker, which starts it, is 32-bit)
+	for view in 64 32; do
+		wine reg add 'HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' \
+			/v '*' /t REG_SZ /d '--disable-direct-composition' /f "/reg:$view" >/dev/null
+	done
 	# The updater the installer leaves running never exits
 	wineserver -k || true
 	touch "$WINEPREFIX/.webview2-$webview"
