@@ -130,9 +130,19 @@ if [ ! -f "$system32/.microsoft-shaders" ]; then
 	done
 	touch "$system32/.microsoft-shaders"
 fi
-# 3. The WebView2 runtime: BYOND 516 shows its panels (chat, the status panel, tgui) in it
-if ! ls "$WINEPREFIX/drive_c/Program Files"*/Microsoft/EdgeWebView/Application/*/msedgewebview2.exe >/dev/null 2>&1; then
-	microsoft MicrosoftEdgeWebView2RuntimeInstallerX86.exe 'https://go.microsoft.com/fwlink/?linkid=2099617'
+# 3. The WebView2 runtime: BYOND 516 shows its panels (chat, the status panel, tgui) in it.
+#    The 32-bit runtime in a 32-bit prefix. In a 64-bit prefix the 32-bit runtime dies under
+#    Wine's WoW64 mode, so the 64-bit one, which 32-bit Dream Seeker can use as well.
+webview_installed() { ls "$WINEPREFIX/drive_c/Program Files"*/Microsoft/EdgeWebView/Application/*/msedgewebview2.exe >/dev/null 2>&1; }
+if [ "$WINEARCH" = win32 ]; then webview=X86 link=2099617; else webview=X64 link=2124701; fi
+if [ "$WINEARCH" = win32 ] && webview_installed; then touch "$WINEPREFIX/.webview2-X86"; fi
+if [ ! -f "$WINEPREFIX/.webview2-$webview" ]; then
+	if webview_installed; then
+		say "this prefix has the 32-bit WebView2 runtime, which does not run here. Delete it and run again:"
+		say "  rm -rf $WINEPREFIX"
+		exit 1
+	fi
+	microsoft "MicrosoftEdgeWebView2RuntimeInstaller$webview.exe" "https://go.microsoft.com/fwlink/?linkid=$link"
 	say "installing the WebView2 runtime (about two minutes)"
 	wine "$installer" /silent /install
 	# Wine has no DirectComposition: with it WebView2's GPU process crashes over and over.
@@ -141,6 +151,7 @@ if ! ls "$WINEPREFIX/drive_c/Program Files"*/Microsoft/EdgeWebView/Application/*
 		/v '*' /t REG_SZ /d '--disable-direct-composition' /f >/dev/null
 	# The updater the installer leaves running never exits
 	wineserver -k || true
+	touch "$WINEPREFIX/.webview2-$webview"
 fi
 
 # Lets a WebView2 process use more than 2 GB of address space

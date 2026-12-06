@@ -72,5 +72,5 @@ bash dreamseeker.sh byond://HOST:PORT
 Wine must be 11.14 or newer (11.21 Staging is the one tested), which means WineHQ's packages
 rather than Debian's. WineHQ's Wine is built only for the new WoW64 mode and refuses a 32-bit
 prefix ("WINEARCH is set to 'win32' but this is not supported in wow64 mode"). There, run
-`WINEARCH=win64 bash dreamseeker.sh byond://HOST:PORT`. This has not been tested, and WebView2
-is reported to be unreliable in that mode. The Nix command above brings a true 32-bit Wine.
+`WINEARCH=win64 bash dreamseeker.sh byond://HOST:PORT`, which makes a 64-bit prefix with the 64-bit
+WebView2 runtime (the 32-bit one dies in that mode). This has not been tested. The Nix command above brings a true 32-bit Wine.
