@@ -59,7 +59,9 @@ Known: the status panel can stay blank after connecting until the window is resi
 
 ## Without Nix
 
-`dreamseeker.sh` also runs as a file, with the machine's own Wine and graphics drivers. On Debian:
+`dreamseeker.sh` also runs as a file, with the machine's own Wine and graphics drivers. It needs
+`curl`, `unzip` and `cabextract`. With `osslsigncode` installed it also checks Microsoft's
+signature on the two installers it downloads. On Debian:
 
 ```sh
 sudo dpkg --add-architecture i386 && sudo apt update

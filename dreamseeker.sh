@@ -5,7 +5,7 @@
 #
 # flake.nix puts this text in a program with Wine and the tools on PATH, and sets WINE_BUILD,
 # MESA32 and CA_BUNDLE above it. Run as a file (bash dreamseeker.sh) it uses the machine's own
-# wine, curl, unzip, cabextract and osslsigncode, and the machine's graphics drivers.
+# wine, curl, unzip and cabextract (and osslsigncode, if installed), and the machine's graphics drivers.
 #
 # The first run downloads BYOND, Microsoft's Visual C++ runtime and the WebView2 runtime, and
 # makes a 32-bit Wine prefix (about three minutes and 1.5 GB). Everything is kept in
@@ -16,7 +16,7 @@
 #   WINEARCH           win32 unless set. A Wine built only for the new WoW64 mode (WineHQ's
 #                      packages) refuses win32: set WINEARCH=win64 there (not tested).
 set -euo pipefail
-for tool in wine wineserver wineboot curl unzip cabextract osslsigncode; do
+for tool in wine wineserver wineboot curl unzip cabextract; do
 	command -v "$tool" >/dev/null || { echo "dreamseeker: $tool is not installed" >&2; exit 1; }
 done
 WINE_BUILD=${WINE_BUILD:-$(wine --version)}
@@ -64,17 +64,22 @@ fetch() {
 	done
 	rm -f "$file.part"; say "could not download $file"; exit 1
 }
-# microsoft NAME URL: one of Microsoft's installers, with its Authenticode signature checked
+# microsoft NAME URL: one of Microsoft's installers, downloaded over HTTPS, with its Authenticode
+# signature checked where osslsigncode is installed
 microsoft() {
 	local file=$data/downloads/$1 out cur calc
 	fetch "$file" "$2"
+	installer=$file
+	if ! command -v osslsigncode >/dev/null; then
+		say "osslsigncode is not installed: not checking Microsoft's signature on $1"
+		return 0
+	fi
 	out=$(osslsigncode verify -in "$file" -CAfile "$CA_BUNDLE" 2>&1 || true)
 	cur=$(sed -n 's/^Current message digest *: *//p' <<<"$out" | head -1)
 	calc=$(sed -n 's/^Calculated message digest *: *//p' <<<"$out" | head -1)
 	if [ -z "$cur" ] || [ "$cur" != "$calc" ] || ! grep -qE 'Subject: .*O=Microsoft Corporation' <<<"$out"; then
 		rm -f "$file"; say "$1 is not signed by Microsoft: removed"; exit 1
 	fi
-	installer=$file
 }
 
 if [ ! -f "$byond/bin/dreamseeker.exe" ]; then
